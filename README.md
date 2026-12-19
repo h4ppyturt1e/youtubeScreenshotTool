@@ -1,86 +1,64 @@
-# Video Processing and Image Stitching Tool
+# TabStitch
 
-This project captures screenshots from a YouTube video at specified intervals, processes the images, then stitches it into a combined image. 
+TabStitch turns a video of scrolling guitar tablature or sheet music into a printable PDF and a single tall PNG. Use a local video or paste a YouTube link. Each export goes into a subfolder named after the video.
 
-The main functionality is provided by four classes: `VideoToImages`, `ProcessImages`, `ImageMatching`, and `StitchDirectory`.
+## Install
 
-## Features
+Use Python 3.10 or later. From the project directory, create and activate a virtual environment, then install TabStitch.
 
-#### Video and Image Processing
+```sh
+python -m venv .venv
+source .venv/bin/activate
+pip install .
+```
 
-- Capture screenshots from a YouTube video at specified intervals.
-- Sanitize images by removing blank screens.
-- Interactive selection of cropping area. <br>
-![image](/assets/crop_tool.png)
-- Crop all images to the specified area.
-- Convert cropped images to grayscale.
-- Remove duplicate images based on a similarity threshold.
+In Windows PowerShell, use `.\.venv\Scripts\Activate.ps1` for the activation step. For YouTube downloads through yt-dlp, Node.js or Deno on your `PATH` is recommended.
 
-#### Image Matching and Stitching
+## GUI
 
-Stitch consecutive images together based on feature matching.
+Run `tabstitch-gui` or `python -m tabstitch` without arguments. Choose a file or paste a video link and select **Load**. Check the detected tab area, adjust the time range if needed, then select **Create sheet**.
 
-- Original Images: ![Original Images](assets/ImageMatchingExamples/plot_images.png)
-- Feature Matches: ![Feature Matches](assets/ImageMatchingExamples/plot_feature_matching.png)
-- Stitched Image: ![Stitched Image](assets/ImageMatchingExamples/plot_stitched_image.png)
-- Formatted and Stitched Directory: ![Formatted and Stitched Directory](assets/ImageMatchingExamples/stitched_directory.png)
+## Command line
 
-## Installation
+```sh
+tabstitch lesson.mp4 --open
+tabstitch "https://www.youtube.com/watch?v=VIDEO_ID" --start 0:15 --end 3:42.5 -o sheets
+python -m tabstitch lesson.mp4 --area 0,380,760,160 --step 0.25 --paper A4
+```
 
-1. Clone the repository:
+The CLI prints the PDF path to standard output. Progress and warnings go to standard error.
 
-   ```sh
-   git clone https://github.com/h4ppyturt1e/youtubeScreenshotTool.git
-   cd youtubeScreenshotTool
-   ```
+| Option | Effect |
+| --- | --- |
+| `-o DIR`, `--output DIR` | Set the parent folder. Defaults to `~/Documents/TabStitch` if Documents exists, otherwise `~/TabStitch`. |
+| `--start TIME`, `--end TIME` | Limit the export to part of the video. Use seconds, `M:SS` or `H:MM:SS`. Fractional seconds are allowed. |
+| `--area X,Y,W,H` | Override automatic detection. Give the left and top offsets from the upper-left corner of the frame, then width and height, all in pixels. |
+| `--step SECONDS` | Sample every 0.5 seconds by default. Try a smaller interval for fast scrolling. |
+| `--row-width PX` | Set the maximum row width (at least 2 pixels). Defaults to the width of the tab area. |
+| `--paper {Letter,A4}` | Choose the PDF paper size. Defaults to Letter. |
+| `--keep-color` | Keep coloured highlights and cursors as shades of grey. |
+| `--no-clean` | Skip paper whitening and ink darkening. |
+| `--open` | Open the finished PDF in your default viewer. |
 
-2. Install the required packages:
+## How it works
 
-   <sub> Note: Tested on Python 3.11.1, most likely will work down to at least 3.7
+TabStitch finds the tab area by looking for evenly spaced staff lines across several frames. It suppresses coloured highlights and cursors, estimates horizontal movement, and checks the notation across the entire overlap before joining frames. Page turns and other unmatched jumps start new rows. Long strips wrap at barlines where possible.
 
-   ```sh
-   pip install -r requirements.txt
-   ```
+Downloads are cached by video ID under `tabstitch/videos` in your user cache directory so you can retry with a different crop or time range.
 
-## Usage
+## Limitations
 
-### Arguments
+Use videos that scroll horizontally or turn pages. Vertical scrolling is unsupported. If you see a warning about frames that did not line up, check the row breaks for missing or repeated bars.
 
-- `youtube_url`: URL of the YouTube video.
-- `interval`: Interval in seconds for capturing screenshots.
-- `output_name`: Name of the output directory.
+## Development
 
-Optional arguments:
-- `--gray`: Do grayscale conversion (0 or 1). Default is `1`.
-- `--sim`: Similarity level for removing duplicates (0.0 to 1.0). Default is `0.8`.
-- `--unique`: Removes duplicate images (0 or 1). Default is `1`.
-- `--start-time`: Start capturing at a specified time. Format: MINUTES:SECONDS. Default is `None`.
-- `--end-time`: End capturing screenshots at this time. Format: MINUTES:SECONDS. Default is `None`.
-- `--stitch`: Enable stitching of images (0 or 1). Default is `1`.
-- `--overlap`: Overlap region for stitching. Default is `300`.
-- `--threshold`: Threshold for formatting stitched image. Default is `1000`.
-- `--padding`: Padding for formatted stitched image. Default is `10`.
-- `--pdf`: Convert stitched image to PDF (0 or 1). Default is `0`.
+In the activated environment, install the development dependencies and run the tests. The tests generate a short video locally.
 
-1. Run the script with the required arguments:
-
-   ```sh
-   python main.py <youtube_url> <interval> <output_name> [--gray <0 or 1>] [--sim <similarity_level>] [--unique <0 or 1>] [--start-time <MM:SS>] [--end-time <MM:SS>]
-   ```
-
-   For example:
-
-   ```sh
-   python main.py "https://www.youtube.com/watch?v=ZrV8YYwKvSs" 2 "remember_me_coco" --pdf 1 --end-time 2:10
-   ```
-
-   Output:
-   ![image](/assets/remember_me_coco_pdf.png)
-
-## Contributing
-
-Contributions are welcome! Please fork the repository and submit a pull request for any improvements or bug fixes.
+```sh
+pip install -e ".[dev]"
+python -m pytest -q
+```
 
 ## License
 
-See the [LICENSE](LICENSE) file for license rights and limitations (MIT).
+[MIT](LICENSE).
